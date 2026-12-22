@@ -44,6 +44,8 @@ function migrateSave(s) {
     }
     delete s.up;
   }
+  // Kampanye lama berakhir di stage 5; lanjutkan save tersebut ke operasi baru.
+  if (s.done && s.mission === 4) { s.done = false; s.mission = 5; }
   if (s.v === 2) return s;
   const old = s.owned || [];
   s.v = 2; s.inv = {}; s.joined = []; s.fresh = [];
@@ -215,6 +217,7 @@ const UI = {
       <div class="tt-menu">
         ${has ? `<button class="btn primary" data-a="cont">LANJUTKAN<small>${s.done ? 'KAMPANYE SELESAI' : MISSIONS[s.mission].code + ' · ' + MISSIONS[s.mission].name}</small></button>` : ''}
         <button class="btn ${has ? '' : 'primary'}" data-a="new">KAMPANYE BARU</button>
+        <button class="btn" data-a="pick">PILIH MISI<small>${MISSIONS.length} OPERASI · LIHAT SEMUA STAGE</small></button>
         <button class="btn" data-a="help">CARA BERMAIN</button>
         <button class="btn" data-a="set">PENGATURAN</button>
       </div>
@@ -227,6 +230,7 @@ const UI = {
       },
       help: () => this.help(),
       set: () => this.settings(),
+      pick: () => this.missionSelect(),
     });
   },
 
@@ -235,6 +239,7 @@ const UI = {
     Game.stopBattle();
     ensureJoined(mi);
     const m = MISSIONS[mi], s = Game.save;
+    if (!s.started) { s.started = true; Game.persist(); }
     const counts = {};
     m.enemies.forEach((e) => { counts[e] = (counts[e] || 0) + 1; });
     const squad = s.pilots.filter((p) => p.join <= mi).length;
@@ -260,7 +265,7 @@ const UI = {
       <div class="br-right">
         <div class="br-maplabel">PETA TAKTIS · ${THEMES[m.theme] && m.w}×${m.h}</div>
         <canvas id="brMap"></canvas>
-        <div class="br-legend"><span><i style="background:#5fb4ff"></i>POSISI GARUDA</span><span><i style="background:#ff5a4d"></i>POSISI MUSUH</span><span>KEMENANGAN: ${m.boss ? 'HANCURKAN TYRANT' : 'HANCURKAN SEMUA MUSUH'}</span></div>
+        <div class="br-legend"><span><i style="background:#5fb4ff"></i>POSISI GARUDA</span><span><i style="background:#ff5a4d"></i>POSISI MUSUH</span><span>KEMENANGAN: ${m.boss ? 'HANCURKAN ' + ENEMY_T[m.enemies.find((id) => ENEMY_T[id].boss)].name : 'HANCURKAN SEMUA MUSUH'}</span></div>
       </div>`, 'brief');
     const map = genMap(m);
     const cv = el.querySelector('#brMap');
@@ -467,7 +472,9 @@ const UI = {
       const nm = (id) => (itemKind(id) === 'bp' ? BACKPACKS[id] : itemInfo(id)).name;
       const last = B.mi >= MISSIONS.length - 1;
       if (B.mi >= s.mission) s.mission = Math.min(B.mi + 1, MISSIONS.length - 1);
-      if (last) s.done = true;
+      // Kampanye tamat hanya bila semua operasi sudah selesai: misi terakhir
+      // bisa dimainkan lebih dulu lewat PILIH MISI.
+      if (MISSIONS.every((_, i) => s.cleared.includes(i))) s.done = true;
       Game.persist();
       const joiner = !last && s.pilots.find((p) => p.join === B.mi + 1);
       html = `<div class="rs-box panel">
@@ -502,7 +509,7 @@ const UI = {
     const el = this.set(`<div class="en-box">
       <div class="br-code" style="margin-bottom:10px">EPILOG</div>
       <h1>PERANG BERAKHIR</h1>
-      <p>TYRANT runtuh di gerbang Benteng Besi. Tanpa komandannya, sisa pasukan Republik Valkar menyerah sebelum matahari terbit.</p>
+      <p>LEVIATHAN runtuh dan komando terakhir Valkar akhirnya terputus. Sisa pasukan Republik Valkar menyerah.</p>
       <p>Skuadron Garuda pulang membawa kemenangan. Nama mereka dicatat dalam sejarah Perang Perbatasan 2091.</p>
       <p style="color:var(--amber);letter-spacing:3px">TERIMA KASIH TELAH BERMAIN · STEEL VANGUARD</p>
       <div class="rs-btns" style="margin-top:24px"><button class="btn" data-a="replay">MAINKAN ULANG MISI</button><button class="btn primary" data-a="title">KEMBALI KE JUDUL</button></div>
@@ -510,7 +517,12 @@ const UI = {
     this.bind(el, { title: () => this.title(), replay: () => this.missionSelect() });
   },
   missionSelect() {
-    const b = this.modal(`<h2>PILIH MISI</h2><div class="md-col">${MISSIONS.map((m, i) => `<button class="btn" data-m="${i}">${m.code} · ${m.name}</button>`).join('')}</div><div class="md-btns"><button class="btn" data-x="1">TUTUP</button></div>`);
+    const s = Game.save;
+    const rows = MISSIONS.map((m, i) => {
+      const clear = s.cleared.includes(i);
+      return `<button class="btn md-mis" data-m="${i}">${m.code} · ${m.name}<small>${m.boss ? '★ BOSS' : m.enemies.length + ' UNIT MUSUH'} · ${m.theme.toUpperCase()} · LV ${m.lvl}${clear ? ' · SELESAI' : ''}</small></button>`;
+    }).join('');
+    const b = this.modal(`<h2>PILIH MISI</h2><div class="md-note">Semua operasi bisa dimainkan langsung. Hadiah penuh hanya pada penyelesaian pertama.</div><div class="md-col">${rows}</div><div class="md-btns"><button class="btn" data-x="1">TUTUP</button></div>`);
     b.querySelectorAll('[data-m]').forEach((x) => { x.onclick = () => { this.closeModal(); this.briefing(+x.dataset.m); }; });
     b.querySelector('[data-x]').onclick = () => this.closeModal();
   },

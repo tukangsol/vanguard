@@ -93,7 +93,10 @@ const ENEMY_T = {
   sniper: { name: 'Sniper', frame: 'kestrel', r: 'railspike', l: 'none', sh: 'none', bp: 'sensor', ai: 'ranged', color: '#4b4458', sec: '#2e2a36', accent: '#9a8ab0', visor: '#7dff6a', design: { head: 'sniper', pad: 'slim', mark: 'camo' } },
   grenadier: { name: 'Grenadier', frame: 'vanguard', r: 'thunder', l: 'none', sh: 'none', bp: 'none', ai: 'ranged', color: '#6a5030', sec: '#3a3226', accent: '#ffd24a', design: { head: 'dome', pad: 'layered', mark: 'hazard' } },
   flamer: { name: 'Flamer', frame: 'kestrel', r: 'salamander', l: 'rod', sh: 'none', bp: 'none', ai: 'aggro', color: '#a0482a', sec: '#3a2420', accent: '#ffb43c', visor: '#ffb43c', design: { head: 'mono', pad: 'spike', mark: 'stripe' } },
-  boss: { name: 'TYRANT', frame: 'tyrant', r: 'hornet', l: 'pile', sh: 'harpoon', bp: 'repair2', ai: 'aggro', boss: true, skill: 'DOUBLE', pilot: 'Kol. Drago Varn', color: '#2d2d33', sec: '#4a1a18', accent: '#d4a73a', visor: '#ff3a2a', design: { head: 'tyrant', pad: 'spike', mark: 'skull' } },
+  boss: { name: 'TYRANT', frame: 'tyrant', r: 'hornet', l: 'pile', sh: 'harpoon', bp: 'repair2', ai: 'aggro', boss: true, skill: 'DOUBLE', pilot: 'Kol. Drago Varn', color: '#2d2d33', sec: '#4a1a18', accent: '#d4a73a', visor: '#ff3a2a', design: { head: 'tyrant', pad: 'spike', mark: 'skull', bossStyle: 'tyrant' } },
+  cerberus: { name: 'CERBERUS', frame: 'tyrant', r: 'tempest', l: 'blade', sh: 'hydra', bp: 'repair2', ai: 'aggro', boss: true, skill: 'GUARD', pilot: 'Jenderal Ark Volkov', color: '#272c32', sec: '#4b1d20', accent: '#ff6538', visor: '#ff3a24', design: { head: 'horn', pad: 'spike', mark: 'skull', bossStyle: 'quad' } },
+  specter: { name: 'SPECTER', frame: 'tyrant', r: 'railspike', l: 'none', sh: 'quake', bp: 'sensor', ai: 'ranged', boss: true, skill: 'ZOOM', pilot: 'Mayor Irina Noct', color: '#242338', sec: '#403450', accent: '#a572ff', visor: '#dd9cff', design: { head: 'sniper', pad: 'angular', mark: 'skull', bossStyle: 'specter' } },
+  leviathan: { name: 'LEVIATHAN', frame: 'tyrant', r: 'tempest', l: 'hammer', sh: 'hydra', bp: 'repair2', ai: 'aggro', boss: true, skill: 'DOUBLE', pilot: 'Marsekal Viktor Kane', color: '#182b32', sec: '#173c42', accent: '#42e5cf', visor: '#8ffff1', design: { head: 'tyrant', pad: 'spike', mark: 'skull', bossStyle: 'leviathan' } },
 };
 const ENEMY_NAMES = ['Sersan Orlov', 'Letnan Kessler', 'Kopral Vasko', 'Sersan Brandt', 'Letnan Morva', 'Kapten Ilyin', 'Kopral Drez', 'Sersan Halvar', 'Letnan Petrova', 'Kopral Zeman', 'Sersan Radek', 'Letnan Voss'];
 
@@ -178,9 +181,39 @@ const MISSIONS = [
   {
     code: 'OP-05', name: 'BENTENG BESI', theme: 'fortress', seed: 9091, w: 14, h: 14, reward: 6000, lvl: 5, boss: true,
     time: '05:30 — BENTENG BESI, VALKAR', enemies: ['boss', 'heavy', 'sniper', 'brawler', 'missile', 'grenadier', 'flamer'], unlock: [], gift: [],
-    brief: 'Inilah serangan terakhir: markas komando Valkar, Benteng Besi.\n\nKolonel Drago Varn memimpin langsung dengan prototipe raksasa TYRANT. Hancurkan TYRANT dan perang berakhir.\n\nINTEL: TYRANT punya armor sangat tebal dan skill DOUBLE. Lumpuhkan lengannya lebih dulu.',
+    brief: 'Inilah serangan terakhir: markas komando Valkar, Benteng Besi.\n\nKolonel Drago Varn memimpin langsung dengan prototipe raksasa TYRANT. Hancurkan TYRANT dan rebut benteng ini.\n\nINTEL: TYRANT punya armor sangat tebal dan skill DOUBLE. Lumpuhkan lengannya lebih dulu.',
   },
 ];
+
+// Operasi lanjutan: empat front, masing-masing berakhir dengan boss.
+const EXTRA_MISSIONS = [
+  ['JEJAK DI ABU', 'grass', ['scout','gunner','rifle','brawler','missile']],
+  ['KONVOI BAYANGAN', 'desert', ['heavy','gunner','grenadier','rifle','scout','flamer']],
+  ['PUNCAK MEMBEKU', 'snow', ['sniper','heavy','missile','brawler','rifle','scout']],
+  ['KOTA TERKEPUNG', 'urban', ['heavy','sniper','grenadier','flamer','brawler','missile']],
+  ['SARANG CERBERUS', 'fortress', ['cerberus','heavy','brawler','missile','flamer','grenadier']],
+  ['GARIS PERTAHANAN', 'grass', ['heavy','sniper','gunner','missile','brawler','grenadier']],
+  ['BADAI PASIR', 'desert', ['sniper','grenadier','heavy','flamer','missile','brawler']],
+  ['PANGKALAN ES', 'snow', ['heavy','rifle','sniper','missile','grenadier','flamer']],
+  ['GERBANG SENJA', 'urban', ['heavy','sniper','brawler','missile','grenadier','flamer']],
+  ['MATA SPECTER', 'fortress', ['specter','heavy','sniper','brawler','missile','flamer']],
+  ['MEDAN TERAKHIR', 'grass', ['heavy','sniper','grenadier','brawler','missile','flamer']],
+  ['LAUTAN API', 'desert', ['heavy','flamer','grenadier','sniper','missile','brawler']],
+  ['JALUR UTARA', 'snow', ['heavy','sniper','missile','rifle','brawler','grenadier']],
+  ['IBU KOTA BAJA', 'urban', ['heavy','sniper','grenadier','flamer','missile','brawler']],
+  ['TAHTA LEVIATHAN', 'fortress', ['leviathan','heavy','sniper','brawler','missile','grenadier','flamer']],
+];
+EXTRA_MISSIONS.forEach(([name, theme, enemies], i) => {
+  const stage = i + 6, boss = stage % 5 === 0, commander = ENEMY_T[enemies[0]];
+  MISSIONS.push({
+    code: `OP-${String(stage).padStart(2, '0')}`, name, theme, seed: 10001 + stage * 487,
+    w: 14, h: 14, reward: 6000 + (stage - 5) * 400, lvl: stage, boss,
+    time: `OPERASI ${stage} — GARIS DEPAN VALKAR`, enemies, unlock: [], gift: [],
+    brief: boss
+      ? `Pasukan Valkar mengerahkan prototipe ${commander.name}, dipimpin ${commander.pilot}.\n\nHancurkan ${commander.name} untuk mengakhiri pertempuran. Lindungi skuadron dan lumpuhkan senjatanya.`
+      : `Sisa pasukan Valkar berkumpul kembali di ${name}. Skuadron Garuda harus mematahkan pertahanan mereka.\n\nINTEL: ${enemies.length} unit musuh terdeteksi. Hancurkan semua unit dan manfaatkan medan untuk berlindung.`,
+  });
+});
 
 // ---------- UPGRADE (per jenis item; batas level = jumlah stage yang sudah selesai) ----------
 const UP_MAX = 5;

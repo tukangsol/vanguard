@@ -20,7 +20,7 @@ class Battle {
       const sp = this.map.eSp[i]; if (!sp) return;
       const T = ENEMY_T[tid], lvl = this.mis.lvl + (T.boss ? 2 : 0);
       const pilot = { name: T.pilot || names[i % names.length], skill: T.skill || U.pick([null, 'GUARD', 'DOUBLE', 'ZOOM', null]), lvl, acc: 2 + lvl * 2, eva: lvl * 1.2 };
-      const u = makeUnit({ team: 'E', pilot, load: T, ...enemyLook(T), name: T.boss ? 'TYRANT' : `${T.name.toUpperCase()}-${i + 1}`, ai: T.ai, boss: T.boss, hpMul: 1 + (lvl - 1) * 0.04 });
+      const u = makeUnit({ team: 'E', pilot, load: T, ...enemyLook(T), name: T.boss ? T.name : `${T.name.toUpperCase()}-${i + 1}`, ai: T.ai, boss: T.boss, hpMul: 1 + (lvl - 1) * 0.04 });
       this.place(u, sp.x, sp.y);
       this.faceCenter(u);
       this.units.push(u);

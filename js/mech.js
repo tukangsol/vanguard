@@ -845,6 +845,48 @@ function _swingFX(R) {
   c.strokeStyle = R.ink;
 }
 
+// Siluet komandan digambar di belakang frame, agar terbaca bahkan di peta kecil.
+function _bossSilhouette(R) {
+  const t = R.g.top, col = R.C.accent, dark = R.C.dark, sec = R.C.sec;
+  const style = R.D.bossStyle;
+  if (!style || R.P.body <= 0) return;
+  if (style === 'quad') {
+    // Karapas lebar di atas empat kaki, dengan duri seperti mesin pemburu.
+    MP(R, [-57, t + 31, -52, t + 5, -34, t - 4, 5, t + 3, 20, t + 24, -8, t + 42, -47, t + 43], dark);
+    MP(R, [-54, t + 10, -68, t - 18, -40, t + 5], sec);
+    MP(R, [-38, t + 4, -42, t - 28, -24, t + 2], sec);
+    MLine(R, [-53, t + 25, -35, t + 14, -20, t + 16], col, 3);
+  } else if (style === 'specter') {
+    // Sayap seperti jubah dan antena panjang memberi siluet penembak bayangan.
+    MP(R, [-20, t + 8, -82, t - 32, -66, t + 18, -82, t + 54, -27, t + 35], dark);
+    MP(R, [-20, t + 8, -65, t - 22, -48, t + 21, -66, t + 43, -23, t + 30], sec);
+    MLine(R, [-71, t - 23, -50, t + 14, -67, t + 42], col, 2.5);
+    MLine(R, [-10, t - 2, -24, t - 48], col, 2);
+  } else if (style === 'leviathan') {
+    // Sirip lapis baja besar menyerupai monster laut.
+    MP(R, [-25, t + 27, -72, t + 3, -45, t - 10, -51, t - 45, -20, t - 12, 0, t + 12], dark);
+    MP(R, [-61, t + 3, -39, t - 7, -45, t - 32, -22, t - 6, -25, t + 20], sec);
+    MLine(R, [-59, t + 2, -37, t - 3, -43, t - 31], col, 3);
+    MP(R, [-52, t + 25, -79, t + 42, -43, t + 39], sec);
+  } else {
+    // Mahkota duri dan pelat besar untuk TYRANT.
+    MP(R, [-23, t + 28, -64, t + 20, -57, t - 15, -40, t - 2, -35, t - 41, -18, t - 5, 5, t + 8], dark);
+    MP(R, [-58, t + 14, -53, t - 9, -37, t + 9, -34, t - 30, -20, t + 9], sec);
+    MLine(R, [-56, t + 15, -40, t + 19, -27, t + 11], col, 3);
+  }
+}
+
+function _quadLeg(R, hipX, endX, back, swing) {
+  const y = R.g.hipY + 3, kneeX = endX * 0.9, kneeY = y + 11 - Math.max(0, swing) * 3;
+  const footY = -3 - Math.max(0, swing) * 4, p = _pal(R, 'legs', back);
+  ML(R, hipX, y, 11, kneeX, kneeY, 10, p.metal);
+  MP(R, [hipX - 5, y - 5, hipX + 6, y - 6, kneeX + 6, kneeY - 5, kneeX - 5, kneeY + 4], p.base);
+  ML(R, kneeX, kneeY, 10, endX, footY - 5, 8, p.metal);
+  MP(R, [kneeX - 5, kneeY, kneeX + 5, kneeY - 2, endX + 5, footY - 7, endX - 5, footY - 6], p.sec);
+  MC(R, kneeX, kneeY, 4, p.light);
+  MP(R, [endX - 9, footY, endX - 5, footY - 6, endX + 6, footY - 6, endX + 11, footY, endX + 4, footY - 1, endX, footY + 2], p.dark);
+}
+
 // ---------- utama ----------
 function drawMech(c, u, x, y, s, face, A = {}) {
   const g = mechGeom(u, A), B = g.B, S = s * B.scale;
@@ -859,15 +901,46 @@ function drawMech(c, u, x, y, s, face, A = {}) {
   c.lineJoin = 'round'; c.lineCap = 'round';
   c.lineWidth = (S < 1 ? 1.1 : 2) / S;
   c.strokeStyle = R.ink;
+  // Aura dan siluet khusus membuat setiap komandan mudah dikenali di peta maupun sinematik.
+  if (u.boss && R.P.body > 0) {
+    const col = R.C.accent, pulse = 0.75 + 0.15 * Math.sin(R.t * 3);
+    c.save(); c.globalAlpha = 0.28 * pulse; c.globalCompositeOperation = 'lighter';
+    const glow = c.createRadialGradient(0, g.cy, 2, 0, g.cy, 65);
+    glow.addColorStop(0, U.rgba(col, 0.65)); glow.addColorStop(1, U.rgba(col, 0));
+    c.fillStyle = glow; c.beginPath(); c.ellipse(0, g.cy, 65, 75, 0, 0, 6.2832); c.fill();
+    c.restore();
+    c.strokeStyle = R.ink;
+    const spikes = R.D.bossStyle === 'specter' ? 3 : 4;
+    for (let i = 0; i < spikes; i++) {
+      const dx = -B.tw * 0.52 + i * B.tw * 0.28;
+      MP(R, [dx - 5, g.top + 12, dx - 9, g.top - 12 - (i % 2) * 9, dx + 5, g.top + 5], R.C.dark);
+      MLine(R, [dx - 7, g.top - 8 - (i % 2) * 9, dx, g.top + 5], col, 1.2);
+    }
+  }
+  if (u.boss) _bossSilhouette(R);
   const swS = A.swing && MELEE_KIND[A.swing.side === 'rarm' ? u.r : u.l] ? A.swing.side : null;
   if (swS !== 'larm') _arm(R, 'larm');
-  _leg(R, -B.tw * 0.16, g.hipY, -walk, true);
+  if (R.D.bossStyle === 'quad') {
+    _quadLeg(R, -24, -76, true, walk);
+    _quadLeg(R, -12, -44, true, -walk);
+  } else _leg(R, -B.tw * 0.16, g.hipY, -walk, true);
   _back(R);
   _launcher(R);
   _pelvis(R);
-  _leg(R, B.tw * 0.14, g.hipY, walk, false);
+  if (R.D.bossStyle === 'quad') {
+    _quadLeg(R, 4, 37, false, walk);
+    _quadLeg(R, 17, 69, false, -walk);
+  } else _leg(R, B.tw * 0.14, g.hipY, walk, false);
   _skirt(R);
   _torso(R);
+  if (u.boss && R.P.body > 0 && !(R.F.body > 0)) {
+    // Inti terang dan goresan energi terbaca di ukuran peta maupun sinematik.
+    const cy = g.top + B.th * 0.56;
+    MP(R, [-8, cy - 9, 4, cy - 13, 16, cy - 4, 10, cy + 8, -3, cy + 10, -11, cy + 2], R.C.darker);
+    MF(R, [-4, cy - 5, 4, cy - 8, 11, cy - 3, 7, cy + 4, 0, cy + 6, -5, cy + 1], R.C.visor);
+    MGlow(R, 3, cy, 23, R.C.visor);
+    MLine(R, [-20, cy - 7, -13, cy - 2, -19, cy + 5], R.C.accent, 2.5);
+  }
   // lengan yang sedang mengayun digambar di depan agar gerakannya jelas
   if (swS) { _head(R); _arm(R, 'rarm'); if (swS === 'larm') _arm(R, 'larm'); } else { _arm(R, 'rarm'); _head(R); }
   _swingFX(R);
