@@ -42,7 +42,7 @@ class Cine {
 
   async play(events, B) {
     const theme = B.mis.theme;
-    if (!duelImage(theme).naturalWidth) await Promise.race([duelImage(theme).done, new Promise((r) => setTimeout(r, 1500))]);
+    if (!duelImage(theme).complete) await Promise.race([duelImage(theme).done, new Promise((r) => setTimeout(r, 600))]);
     if (!this.bg || this.bgTheme !== theme) {
       this.bg = makeBackdrop(this.W, this.H, theme, this.dpr);
       this.bgTheme = theme;

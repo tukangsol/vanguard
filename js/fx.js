@@ -253,7 +253,11 @@ function paintBackdrop(c, W, H, themeId) {
 const DUEL_IMG = {};
 function duelImage(theme) {
   let m = DUEL_IMG[theme];
-  if (!m) { m = DUEL_IMG[theme] = new Image(); m.src = `img/duel-${theme}.webp`; m.done = new Promise((r) => { m.onload = m.onerror = r; }); }
+  if (!m) {
+    m = DUEL_IMG[theme] = new Image(); m.src = `img/duel-${theme}.webp`;
+    m.done = new Promise((r) => { m.onload = m.onerror = r; });
+    m.done.then(() => { if (Game.cine.bgTheme === theme) Game.cine.bg = null; }); // duel sudah berjalan: ganti latar sementaranya
+  }
   return m;
 }
 function makeBackdrop(W, H, theme, dpr) {
@@ -262,7 +266,7 @@ function makeBackdrop(W, H, theme, dpr) {
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const m = duelImage(theme);
-  if (m.naturalWidth) {
+  if (m.complete && m.naturalWidth) { // naturalWidth saja sudah terisi saat gambar baru terunduh sebagian
     const k = Math.max(W / m.naturalWidth, H / m.naturalHeight), w = m.naturalWidth * k, h = m.naturalHeight * k;
     c.imageSmoothingQuality = 'high'; c.drawImage(m, (W - w) / 2, H - h, w, h);
   } else paintBackdrop(c, W, H, theme);
