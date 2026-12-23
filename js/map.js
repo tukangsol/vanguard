@@ -173,7 +173,7 @@ function makeUnit(spec) {
   const L = spec.load, lv = spec.lv || {}, f = upFrame(L.frame, lv.frame || 0), m = spec.hpMul || 1;
   const max = { body: Math.round(f.body * m), larm: Math.round(f.arm * m), rarm: Math.round(f.arm * m), legs: Math.round(f.legs * m) };
   const bp = BACKPACKS[L.bp || 'none'], sh = L.sh || 'none';
-  return {
+  const unit = {
     id: UID++, team: spec.team, pilot: spec.pilot, frame: f, frameId: L.frame, style: f.style,
     r: L.r, l: L.l, sh, bp: L.bp || 'none',
     W: { rarm: upWeapon(L.r, lv.r || 0), larm: upWeapon(L.l, lv.l || 0), sh: upWeapon(sh, lv.sh || 0) },
@@ -183,6 +183,9 @@ function makeUnit(spec) {
     x: 0, y: 0, rx: 0, ry: 0, rh: 0, mv: null, lx: 1, ly: 0, hop: 0, walk: 0, recoil: {}, flash: {}, swing: null,
     moved: false, acted: false, dead: false, guarding: false, dying: 0, deathShown: false, xp: 0,
   };
+  if (spec.arms) for (const k in unit.W) { const w = unit.W[k]; if (spec.arms[w.id]) w.name = spec.arms[w.id]; } // senjata khusus bos: hanya nama dan gambar
+  artPreload(unit);
+  return unit;
 }
 function moveOf(u) { return u.parts.legs <= 0 ? 1 : u.frame.move + (BACKPACKS[u.bp].move || 0); }
 function jumpOf(u) { return u.frame.jump + (BACKPACKS[u.bp].jump || 0); }

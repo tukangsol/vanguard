@@ -94,41 +94,48 @@ function equipItem(pid, k, id, lv) {
 function upSpent(id, lv) { let t = 0; for (let i = 1; i <= lv; i++) t += upCost(id, i); return t; }
 function wType(id) { return WEAPONS[id] && !FRAMES[id] ? WEAPONS[id].type : null; }
 
+// huruf logo miring: baris STEEL dan baris VANGUARD
+const TITLE_LOGO = ['M49.6 0H8.7L0 8.7V29.1L7.4 37.2H34.1V48.4H0V62H40.9L49.6 53.3V32.9L42.2 24.8H15.5V13.6H49.6ZM55.2 0H104.8V13.6H88V62H71.9V13.6H55.2ZM117.8 0H156.2V13.6H126.5V24.2H151.9V37.2H126.5V48.4H156.2V62H110.4V7.4ZM169.3 0H207.7V13.6H177.9V24.2H203.4V37.2H177.9V48.4H207.7V62H161.8V7.4ZM213.3 0H229.4V48.4H257.9V62H213.3Z', 'M0 78H71L86 142L101 78H128L102 178H70L50 100H14ZM148 78H180L207 178H180L175 159H153L148 178H121ZM157 139H171L164 108ZM214 78H240L270 128V78H296V178H270L240 128V178H214ZM387 100V78H319L305 92V164L319 178H373L387 164V121H350V141H361V156H331V100ZM396 78H422V156H452V78H478V164L464 178H410L396 164ZM510 78H542L569 178H542L537 159H515L510 178H483ZM519 139H533L526 108ZM578 78H646L660 92V127L648 138L662 178H635L624 143H604V178H578ZM604 99V123H634V99ZM671 78H733L753 98V158L733 178H671ZM697 100V156H721L727 150V106L721 100Z'];
+
 // ---------- Scene judul (latar kanvas) ----------
 class TitleScene {
   constructor() {
-    this.t = 0; this.theme = 'desert'; this.bg = null; this.fx = new FXSys(); this.amb = new Ambient('ember', 90);
-    const pl = { name: '', lvl: 1 };
-    this.hero = makeUnit({ team: 'P', pilot: pl, load: PILOTS[0].load, ...pilotLook('raka'), name: '' });
-    this.ally = makeUnit({ team: 'P', pilot: pl, load: PILOTS[3].load, ...pilotLook('laras'), name: '' });
-    this.foes = ['brawler', 'gunner', 'heavy'].map((k) => makeUnit({ team: 'E', pilot: pl, load: ENEMY_T[k], ...enemyLook(ENEMY_T[k]), name: '' }));
-    this.foes.forEach((f) => { f.colors = teamColors('#2a1a1c', '#3a2a2a', '#ff4a3a', '#1c1214'); });
-    this.nextBoom = 1.5;
+    this.t = 0; this.amb = new Ambient('leaf', 16);
+    this.bg = new Image(); this.bg.src = 'img/judul-1920.webp';
+    this.hero = makeUnit({ team: 'P', pilot: { name: '', lvl: 1 }, load: { frame: 'vanguard', r: 'viper', l: 'none', sh: 'none', bp: 'repair' }, ...pilotLook('raka'), name: '' });
+    // kilau laut: posisi dalam pecahan gambar latar
+    this.glint = Array.from({ length: 26 }, () => ({ x: U.rf(0.3, 0.97), y: U.rf(0.725, 0.765), w: U.rf(0.006, 0.02), ph: U.rf(0, 6.28) }));
   }
   render(dt) {
     const iso = Game.iso, c = iso.ctx, W = iso.W, H = iso.H;
     this.t += dt;
-    if (!this.bg || this.bgW !== W || this.bgH !== H) { this.bg = makeBackdrop(W, H, this.theme, iso.dpr); this.bgW = W; this.bgH = H; }
     c.setTransform(iso.dpr, 0, 0, iso.dpr, 0, 0);
-    c.drawImage(this.bg, 0, 0, W, H);
-    const hz = H * 0.6;
-    this.nextBoom -= dt;
-    if (this.nextBoom <= 0) { this.nextBoom = U.rf(1.2, 3.2); this.fx.explode(W * U.rf(0.35, 0.95), hz - U.rf(0, 10), 0.6, 0.8); }
-    this.foes.forEach((f, i) => {
-      c.globalAlpha = 0.85;
-      drawMech(c, f, W * (0.42 + i * 0.07), hz + 6 + i * 3, H * 0.0011, -1, { bob: Math.sin(this.t * 2 + i) * 0.5, t: this.t });
-    });
-    c.globalAlpha = 1;
-    this.fx.update(dt); this.fx.draw(c);
-    this.amb.update(dt); this.amb.draw(c, W, H);
-    const s = Math.min(H * 0.0058, W * 0.0042);
-    c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(W * 0.6, H * 0.935, 40 * s * 0.8, 6 * s, 0, 0, 6.28); c.fill();
-    drawMech(c, this.ally, W * 0.6, H * 0.93, s * 0.8, -1, { bob: Math.sin(this.t * 1.5 + 1) * 1, t: this.t });
-    c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.ellipse(W * 0.8, H * 1.0, 44 * s, 7 * s, 0, 0, 6.28); c.fill();
-    drawMech(c, this.hero, W * 0.8, H * 0.995, s, -1, { bob: Math.sin(this.t * 1.5) * 1.2, t: this.t });
-    const g = c.createLinearGradient(0, H * 0.75, 0, H);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)');
-    c.fillStyle = g; c.fillRect(0, H * 0.75, W, H * 0.25);
+    c.fillStyle = '#1c62d2'; c.fillRect(0, 0, W, H);
+    // susunan mengikuti tata letak menu di css: HP tegak, HP miring, layar lebar
+    const tall = W <= 600, low = !tall && H <= 500, slim = low && W < 780;
+    const ROAD = 0.92; // letak pijakan di jalan, pecahan tinggi gambar latar
+    const menu = tall && document.querySelector('.tt-menu'), y = menu ? menu.offsetTop - 44 : H * 0.6, ih = tall ? y / ROAD : Math.max(H, W * 9 / 16), iw = ih * 16 / 9;
+    const x = W * (tall ? 0.62 : slim ? 0.27 : low ? 0.47 : 0.75), ix = W / 2 - iw * (tall ? 0.64 : 0.5), iy = tall ? 0 : H - ih, fy = iy + ih * ROAD;
+    const room = fy - H * 0.06 - W * 0.255 - 58; // HP tegak: tinggi kosong antara logo dan menu
+    const s = tall ? Math.min(W * 0.0062, room / 92) : slim ? H * 0.0052 : Math.min(H * 0.0075, W * (low ? 1 : 0.0043));
+    if (this.bg.naturalWidth) {
+      c.drawImage(this.bg, ix, iy, iw, ih);
+      c.fillStyle = '#fff';
+      for (const g of this.glint) {
+        const a = Math.sin(this.t * 1.8 + g.ph);
+        if (a > 0.2) c.fillRect(ix + (g.x - g.w * a / 2) * iw, iy + g.y * ih, g.w * a * iw, Math.max(1, ih * 0.0022));
+      }
+    }
+    if (tall) { // panel menu di bawah jalan
+      const p0 = iy + ih * 0.955;
+      c.fillStyle = '#e23b2e'; c.beginPath(); c.moveTo(0, p0); c.lineTo(W, p0 - 14); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+      c.fillStyle = '#12224f'; c.beginPath(); c.moveTo(0, p0 + 6); c.lineTo(W, p0 - 8); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+    }
+    if (ART.small.complete && s > 0.75) { // tunggu gambar mecha; bila gagal dimuat, bentuk lama yang tampil
+      c.fillStyle = 'rgba(16,24,58,0.45)'; c.beginPath(); c.ellipse(x + 2 * s, fy - s, 27 * s, 3.4 * s, 0, 0, 6.3); c.fill();
+      drawMech(c, this.hero, x, fy, s, -1, { bob: Math.sin(this.t * 1.5) * 0.5, look: Math.sin(this.t * 0.45) * 0.05, t: this.t });
+    }
+    this.amb.update(dt); this.amb.draw(c, W, tall ? fy : H);
   }
 }
 
@@ -144,31 +151,31 @@ class HangarView {
     const c = cv.getContext('2d');
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.t += dt;
-    let g = c.createRadialGradient(W / 2, H * 0.6, 20, W / 2, H * 0.5, Math.max(W, H) * 0.7);
-    g.addColorStop(0, '#15263a'); g.addColorStop(1, '#04070b');
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    const fy = H * 0.84;
-    c.strokeStyle = 'rgba(95,212,255,0.09)'; c.lineWidth = 1;
-    for (let i = -16; i <= 16; i++) { c.beginPath(); c.moveTo(W / 2 + i * 14, fy); c.lineTo(W / 2 + i * 70, H); c.stroke(); }
-    for (let k = 0; k < 6; k++) { const y = fy + (H - fy) * Math.pow(k / 6, 1.6); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
-    c.font = `700 ${Math.round(H * 0.22)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(255,255,255,0.035)'; c.fillText(this.unit.frame.name.toUpperCase(), W / 2, H * 0.36);
-    const s = Math.min(H / 112, W / 160);
-    g = c.createRadialGradient(W / 2, fy, 0, W / 2, fy, 70 * s);
-    g.addColorStop(0, 'rgba(95,212,255,0.35)'); g.addColorStop(1, 'rgba(95,212,255,0)');
-    c.fillStyle = g; c.beginPath(); c.ellipse(W / 2, fy, 70 * s, 14 * s, 0, 0, 6.28); c.fill();
-    c.strokeStyle = 'rgba(95,212,255,0.5)'; c.beginPath(); c.ellipse(W / 2, fy, 52 * s, 10 * s, 0, 0, 6.28); c.stroke();
-    drawMech(c, this.unit, W / 2 - 22 * s, fy, s, 1, { bob: Math.sin(this.t * 1.6) * 1.2, t: this.t });
-    const sy = ((this.t * 0.3) % 1) * H;
-    g = c.createLinearGradient(0, sy - 30, 0, sy);
-    g.addColorStop(0, 'rgba(95,212,255,0)'); g.addColorStop(1, 'rgba(95,212,255,0.12)');
-    c.fillStyle = g; c.fillRect(0, sy - 30, W, 30);
-    c.strokeStyle = 'rgba(255,180,60,0.7)'; c.lineWidth = 2;
-    const b = 18;
-    [[8, 8, 1, 1], [W - 8, 8, -1, 1], [8, H - 8, 1, -1], [W - 8, H - 8, -1, -1]].forEach(([x, y, dx, dy]) => { c.beginPath(); c.moveTo(x, y + dy * b); c.lineTo(x, y); c.lineTo(x + dx * b, y); c.stroke(); });
-    c.fillStyle = '#7f909e'; c.font = `500 11px ${FONT}`; c.textAlign = 'left';
-    c.fillText(`FRAME ${this.unit.frame.cls} · DAYA ${this.unit.frame.power}`, 18, 24);
+    // robot berdiri di jalan yang sama dengan layar judul
+    const fy = H * 0.9, bg = HangarView.bg;
+    c.fillStyle = '#1c62d2'; c.fillRect(0, 0, W, H);
+    if (bg.naturalWidth) { const ih = Math.max(H * 1.26, W * 9 / 16), iw = ih * 16 / 9; c.drawImage(bg, W / 2 - iw * 0.55, fy - ih * 0.92, iw, ih); }
+    const s = Math.min(H / 118, W / 150);
+    c.fillStyle = 'rgba(16,24,58,0.45)'; c.beginPath(); c.ellipse(W / 2 - 12 * s, fy, 36 * s, 4.4 * s, 0, 0, 6.28); c.fill();
+    drawMech(c, this.unit, W / 2 - 12 * s, fy, s, 1, { bob: Math.sin(this.t * 1.6) * 1.2, t: this.t });
+    const kecil = W < 460; // kanvas sempit: nama rangka saja, tanpa keterangan
+    c.font = `800 ${Math.round(Math.min(H * 0.1, W * (kecil ? 0.065 : 0.09)))}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
+    c.save(); c.transform(1, 0, -0.18, 1, 0, 0); c.strokeStyle = '#0d1736'; c.lineWidth = 9; const ty = kecil ? H * 0.1 + 4 : H * 0.1 + 26;
+    c.strokeText(this.unit.frame.name.toUpperCase(), 24, ty); c.fillStyle = '#ffd23a'; c.fillText(this.unit.frame.name.toUpperCase(), 24, ty); c.restore();
+    if (kecil) return;
+    const info = `FRAME ${this.unit.frame.cls} · DAYA ${this.unit.frame.power}`;
+    c.font = `700 13px ${FONT}`; c.lineWidth = 5; c.strokeText(info, 20, H * 0.1 + 48); c.fillStyle = '#fff'; c.fillText(info, 20, H * 0.1 + 48);
   }
+}
+
+HangarView.bg = new Image(); HangarView.bg.src = 'img/judul-1920.webp';
+
+// gambar barang untuk daftar hangar dan toko, diambil dari lembar kecil
+function itemBox(id) {
+  const A = ATLAS[id] || ATLAS[id + '_torso'];
+  if (!A) return `<span class="ibox">${id === 'none' ? '<span class="tag">—</span>' : itemTag(id)}</span>`;
+  const [x, y, w, h] = A.k, f = Math.min(1, 88 / w, 42 / h);
+  return `<span class="ibox"><i class="ipic" style="width:${w * f}px;height:${h * f}px;background-position:${-x * f}px ${-y * f}px;background-size:${ATLAS_KW * f}px auto"></i>${itemTag(id)}</span>`;
 }
 
 const UI = {
@@ -211,7 +218,11 @@ const UI = {
     const el = this.set(`
       <div class="tt-logo">
         <div class="tt-pre">TACTICAL MECHA WARFARE</div>
-        <h1 class="tt-h"><span>STEEL</span><em>VANGUARD</em></h1>
+        <h1 class="tt-h" aria-label="STEEL VANGUARD"><svg viewBox="-24 -14 778 220" aria-hidden="true">
+          <defs><path id="ttSteel" d="${TITLE_LOGO[0]}"/><path id="ttVan" d="${TITLE_LOGO[1]}"/>
+          <linearGradient id="ttCel" gradientUnits="userSpaceOnUse" x1="0" y1="92" x2="3" y2="192"><stop offset=".5" stop-color="#fff"/><stop offset=".5" stop-color="#b5cdf2"/></linearGradient></defs>
+          <g transform="translate(20 0) skewX(-10)"><g class="tt-ink" transform="translate(8 9)"><use href="#ttSteel"/><use href="#ttVan"/></g>
+          <g class="tt-ink"><use href="#ttSteel"/><use href="#ttVan"/></g><use href="#ttSteel" fill="#ffd23a"/><use href="#ttVan" fill="url(#ttCel)"/></g></svg></h1>
         <div class="tt-sub">SKUADRON GARUDA · PERANG PERBATASAN 2091</div>
       </div>
       <div class="tt-menu">
@@ -221,7 +232,7 @@ const UI = {
         <button class="btn" data-a="help">CARA BERMAIN</button>
         <button class="btn" data-a="set">PENGATURAN</button>
       </div>
-      <div class="tt-foot">TERINSPIRASI GAME TAKTIK MECHA KLASIK · 100% HTML5 CANVAS · TANPA ASET EKSTERNAL</div>`, 'title');
+      <div class="tt-foot">TERINSPIRASI GAME TAKTIK MECHA KLASIK</div>`, 'title');
     this.bind(el, {
       cont: () => (s.done ? this.ending() : this.briefing(s.mission)),
       new: async () => {
@@ -254,7 +265,7 @@ const UI = {
           <div><label>SKUADRON</label><b>${squad} UNIT</b></div>
           <div><label>HADIAH</label><b>¢ ${U.fmt(m.reward)}</b></div>
         </div>
-        ${m.gift && m.gift.length && !s.cleared.includes(mi) ? `<div class="br-en">${m.gift.map((id) => `<span style="border-color:var(--amber);color:var(--amber);background:rgba(255,180,60,.08)">🎁 ${(itemKind(id) === 'bp' ? BACKPACKS[id] : itemInfo(id)).name}</span>`).join('')}</div>` : ''}
+        ${m.gift && m.gift.length && !s.cleared.includes(mi) ? `<div class="br-en">${m.gift.map((id) => `<span style="border-color:var(--amber);color:var(--amber);background:rgba(255,210,58,.08)">🎁 ${(itemKind(id) === 'bp' ? BACKPACKS[id] : itemInfo(id)).name}</span>`).join('')}</div>` : ''}
         <div class="br-en">${Object.entries(counts).map(([k, n]) => `<span class="${ENEMY_T[k].boss ? 'boss' : ''}">${ENEMY_T[k].boss ? '★ ' : ''}${ENEMY_T[k].name} ×${n}</span>`).join('')}</div>
         <div class="br-btns">
           <button class="btn" data-a="back">◀ JUDUL</button>
@@ -344,7 +355,7 @@ const UI = {
       if (st.tab === 'equip') {
         list.innerHTML = `<div class="hg-note">Setiap barang hanya bisa dipakai 1 robot dan membawa <b>level upgrade-nya sendiri</b>. Butuh lebih? Beli lagi di <b>TOKO</b>.</div>` + SLOTS.map(([k, label]) => {
           const id = L[k], clv = LV[k] || 0, it = lvItem(id, clv);
-          let h = `<button class="hg-slot ${st.open === k ? 'open' : ''}" data-slot="${k}">${id === 'none' ? '<span class="tag">—</span>' : itemTag(id)}<span><label>${label}</label>${it.name}</span><span class="wt">${k === 'frame' ? 'DAYA ' + it.power : 'BBT ' + it.wt}</span></button>`;
+          let h = `<button class="hg-slot ${st.open === k ? 'open' : ''}" data-slot="${k}">${itemBox(id)}<span><label>${label}</label>${it.name}</span><span class="wt">${k === 'frame' ? 'DAYA ' + it.power : 'BBT ' + it.wt}</span></button>`;
           if (st.open === k) {
             // satu pilihan per (barang, level) — barang ber-upgrade tampil terpisah
             const opts = [];
@@ -389,7 +400,7 @@ const UI = {
           const btn = lv >= UP_MAX ? '<button class="btn sm" disabled>MAKS</button>'
             : nx > cap ? `<button class="btn sm" disabled>🔒 SELESAIKAN STAGE ${nx}</button>`
             : `<button class="btn sm ${s.credits >= cost ? 'primary' : ''}" data-up="${k}" ${s.credits >= cost ? '' : 'disabled'}>UPGRADE +${nx} ¢${U.fmt(cost)}</button>`;
-          h += `<div class="hg-cat">${label}</div><div class="hg-shop hg-up">${itemTag(id)}<span class="nm">${it.name}<em class="own">MILIK ${p.call}</em></span>
+          h += `<div class="hg-cat">${label}</div><div class="hg-shop hg-up">${itemBox(id)}<span class="nm">${it.name}<em class="own">MILIK ${p.call}</em></span>
             <div class="hg-sb">${btn}</div>
             <div class="up-pips">${pips}<span>${upDesc(id)}</span></div>
             <small>SEKARANG: ${itemStats(id, lv)}</small>${lv < UP_MAX && nx <= cap ? `<small class="nx">+${nx}: ${itemStats(id, nx)}</small>` : ''}</div>`;
@@ -414,7 +425,7 @@ const UI = {
           h += `<div class="hg-cat">${title}</div>`;
           h += ids.map((id) => {
             const it = info(id), own = invCount(id), used = usedCount(id), free = own - used, sell = Math.round(it.price / 2);
-            return `<div class="hg-shop">${itemTag(id)}<span class="nm">${it.name}${s.fresh.includes(id) ? ' <i class="new">BARU</i>' : ''}<em class="own">MILIK ${own} · DIPAKAI ${used}</em></span>
+            return `<div class="hg-shop">${itemBox(id)}<span class="nm">${it.name}${s.fresh.includes(id) ? ' <i class="new">BARU</i>' : ''}<em class="own">MILIK ${own} · DIPAKAI ${used}</em></span>
               <div class="hg-sb"><button class="btn sm ${s.credits >= it.price ? 'primary' : ''}" data-buy="${id}" ${s.credits >= it.price ? '' : 'disabled'}>BELI ¢${U.fmt(it.price)}</button><button class="btn sm" data-sell="${id}" ${free > 0 ? '' : 'disabled'}>JUAL ¢${U.fmt(sell)}</button></div>
               <small>${itemStats(id)}</small><p>${it.desc || ''}</p></div>`;
           }).join('');
@@ -482,7 +493,7 @@ const UI = {
         <div class="rs-sub">${m.code} · ${m.name}</div>
         <div class="rs-stats"><div><label>GILIRAN</label><b>${B.turn}</b></div><div><label>MUSUH HANCUR</label><b>${B.kills}</b></div><div><label>UNIT HILANG</label><b>${B.lost}</b></div><div><label>KREDIT</label><b style="color:var(--amber)">+${U.fmt(credits)}</b></div></div>
         <div class="rs-pl">${rows.map((r) => `<div class="rs-pr"><b>${r.u.name}</b><span>${r.u.pilot.name}</span><span>+${r.gain} XP</span><span class="lv">${r.up ? 'LEVEL UP!' : 'LV ' + r.u.pilot.lvl}</span></div>`).join('')}</div>
-        ${gifts.length ? `<div class="rs-new" style="color:var(--amber);border-color:var(--amber);background:rgba(255,180,60,.08)">🎁 HADIAH ITEM (sudah masuk PERLENGKAPAN): ${gifts.map(nm).join(', ')}</div>` : ''}
+        ${gifts.length ? `<div class="rs-new" style="color:var(--amber);border-color:var(--amber);background:rgba(255,210,58,.08)">🎁 HADIAH ITEM (sudah masuk PERLENGKAPAN): ${gifts.map(nm).join(', ')}</div>` : ''}
         ${capUp ? `<div class="rs-new" style="color:var(--cyan);border-color:var(--cyan)">⬆ BATAS UPGRADE NAIK KE +${capUp} — buka tab UPGRADE di HANGAR</div>` : ''}
         ${newItems.length ? `<div class="rs-new">🛒 BARANG BARU DI TOKO: ${newItems.map(nm).join(', ')}</div>` : ''}
         ${!first ? '<div class="rs-new" style="color:var(--dim);border-color:var(--dim)">Misi ulangan: kredit 50%, tanpa hadiah item.</div>' : ''}
@@ -493,7 +504,7 @@ const UI = {
       html = `<div class="rs-box panel">
         <div class="rs-h lose">MISI GAGAL</div>
         <div class="rs-sub">${m.code} · ${m.name} — SKUADRON GARUDA MUNDUR</div>
-        <p style="text-align:center;color:#9aabb8;margin-bottom:20px;line-height:1.6">Tips: Gunakan hutan dan bebatuan untuk evasi, serang bersama agar LINK aktif,<br>simpan AP untuk serangan balasan, dan upgrade perlengkapan di hangar.</p>
+        <p style="text-align:center;color:#dbe6ff;margin-bottom:20px;line-height:1.6">Tips: Gunakan hutan dan bebatuan untuk evasi, serang bersama agar LINK aktif,<br>simpan AP untuk serangan balasan, dan upgrade perlengkapan di hangar.</p>
         <div class="rs-btns"><button class="btn" data-a="title">JUDUL</button><button class="btn warn" data-a="hangar">HANGAR</button><button class="btn primary" data-a="retry">ULANGI MISI</button></div>
       </div>`;
     }

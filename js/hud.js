@@ -61,7 +61,7 @@ const HUD = {
       <div class="up-body"><canvas width="220" height="192"></canvas><div class="up-parts">${parts}</div></div>
       <div class="up-ap"><span>AP</span><div class="pips">${pips}</div><b>${u.ap}/${u.apMax}</b></div>
       <div class="up-wps">${wps || '<div class="wr"><span class="wn" style="color:var(--dim)">Tidak ada senjata</span></div>'}</div>
-      <div class="up-foot">${u.frame.name} <em>${u.frame.cls}</em> · GERAK ${moveOf(u)} · LOMPAT ${jumpOf(u)} · EVA ${u.frame.eva + pl.eva}${terr.eva ? ` <span class="good">+${terr.eva} ${terr.name}</span>` : ''}${u.guarding ? ' <span class="good">· BERTAHAN +15</span>' : ''}${bp.kind === 'repair' ? ` · REPAIR ${u.repairs}` : ''}</div>`;
+      <div class="up-foot">${u.boss ? u.name : u.frame.name} <em>${u.frame.cls}</em> · GERAK ${moveOf(u)} · LOMPAT ${jumpOf(u)} · EVA ${u.frame.eva + pl.eva}${terr.eva ? ` <span class="good">+${terr.eva} ${terr.name}</span>` : ''}${u.guarding ? ' <span class="good">· BERTAHAN +15</span>' : ''}${bp.kind === 'repair' ? ` · REPAIR ${u.repairs}` : ''}</div>`;
   },
   showUnit(u, B, which = 'unitPanel') {
     const el = this.el[which];
@@ -70,7 +70,7 @@ const HUD = {
     el.classList.remove('hidden');
     const cv = el.querySelector('canvas'), c = cv.getContext('2d');
     c.setTransform(2, 0, 0, 2, 0, 0);
-    drawMech(c, u, u.team === 'P' ? 36 : 74, 88, 0.82, u.team === 'P' ? 1 : -1, {});
+    drawMech(c, u, u.team === 'P' ? 36 : u.boss ? 62 : 74, 88, Math.min(0.82, 73 / mechTop(u)), u.team === 'P' ? 1 : -1, {}); // bos diperkecil supaya utuh
   },
   hideActions() { this.el.actionMenu.classList.add('hidden'); },
   hidePreview() { this.el.preview.classList.add('hidden'); },
@@ -104,11 +104,11 @@ const HUD = {
     const links = B.linkOn ? Combat.linkers(B, a, d) : [];
     let h = `<div class="pv-head"><span class="tag t-${ws.w.type}">${TYPE_ICON[ws.w.type]}</span>${ws.w.name}<span class="pv-vs">▶ ${d.name}</span></div>
       <div class="pv-grid"><div><label>AKURASI</label><b class="big">${hc}%</b></div><div><label>DAMAGE</label><b>${ws.w.dmg}×${ws.w.hits}</b></div><div><label>RATA-RATA</label><b>≈${exp}</b></div><div><label>AP</label><b>${a.ap}→${a.ap - ws.w.ap}</b></div></div>`;
-    if (ws.w.blast) h += `<div class="pv-ok" style="color:var(--amber);border-color:var(--amber);background:rgba(255,180,60,.08)">💥 LEDAKAN: setiap tembakan yang kena merusak SEMUA bagian target</div>`;
+    if (ws.w.blast) h += `<div class="pv-ok" style="color:var(--amber);border-color:var(--amber);background:rgba(255,210,58,.12)">💥 LEDAKAN: setiap tembakan yang kena merusak SEMUA bagian target</div>`;
     const gm = Combat.grip(a, ws.w);
     if (gm > 0) h += `<div class="pv-ok">🎯 PEGANGAN 2 TANGAN: tangan lain kosong, akurasi +${gm}</div>`;
     else if (gm < 0) h += `<div class="pv-warn">✋ 1 TANGAN: tangan lain ${a.parts[ws.slot === 'rarm' ? 'larm' : 'rarm'] > 0 ? 'memegang senjata' : 'hancur'}, akurasi ${gm}</div>`;
-    if (ws.w.type === 'FL') h += `<div class="pv-ok" style="color:var(--amber);border-color:var(--amber);background:rgba(255,180,60,.08)">🔥 API: menembus perisai musuh</div>`;
+    if (ws.w.type === 'FL') h += `<div class="pv-ok" style="color:var(--amber);border-color:var(--amber);background:rgba(255,210,58,.12)">🔥 API: menembus perisai musuh</div>`;
     h += cw ? `<div class="pv-warn">⚠ BALASAN: ${d.name} akan membalas dengan ${cw.w.name} (${Combat.hitChance(B, d, a, cw.w)}%)</div>` : `<div class="pv-ok">✓ Musuh tidak dapat membalas serangan ini</div>`;
     h += `<div class="pv-link">LINK ${B.linkOn ? '' : '(OFF)'}: ${links.length ? links.map((l) => `<span>${l.u.name} · ${l.ws.w.name}</span>`).join('') : '<em>tidak ada rekan dalam jangkauan</em>'}</div>`;
     h += `<div class="pv-btns"><button class="btn sm" data-a="cancel">BATAL</button><button class="btn sm primary" data-a="go">SERANG ▶</button></div>`;

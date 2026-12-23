@@ -31,41 +31,42 @@ const PAL_DEAD = { base: '#2f3236', light: '#3c4046', dark: '#222427', sec: '#2a
 const DEFAULT_DESIGN = { head: 'visor', pad: 'round', mark: 'none' };
 
 function mechGeom(u, A) {
-  const B = BUILDS[u.frameId] || BUILDS.vanguard;
+  const B = bossBuild(u) || (hasArt() && BUILDS[u.frameId + 'Art']) || BUILDS[u.frameId] || BUILDS.vanguard;
   const P = (A && A.parts) || u.parts;
   const bob = (A && A.bob) || 0;
-  const hipY = -(B.thigh + B.shin + 6) + bob + (P.legs <= 0 ? 6 : 0);
+  const hipY = -(B.hip || B.thigh + B.shin + 6) + bob + (P.legs <= 0 ? 6 : 0);
   const bot = hipY - 4, top = bot - B.th;
   const g = { B, hipY, top, bot, cy: (top + bot) / 2, pod: { x: -B.tw * 0.28, y: top - 3 } };
   g.head = { x: B.tw * 0.1, y: top + (B.torso === 'barrel' ? 5 : B.torso === 'tyrant' ? 2 : 0) };
+  if (B.boss) { g.pod = { x: B.sx + B.pod[0], y: hipY - B.sh + B.pod[1] }; g.head = { x: B.sx + B.neck[0], y: hipY - B.sh + B.neck[1] }; }
   const gs = gripSide(u, P);
   const aimOf = (side) => (A && A.aim && A.aim[side] != null ? A.aim[side] : 1);
   // lengan pemegang senjata 2 tangan dihitung lebih dulu agar tangan kedua bisa menempel
   for (const side of gs === 'larm' ? ['larm', 'rarm'] : ['rarm', 'larm']) {
     const back = side === 'larm';
-    const sx = back ? -B.tw * 0.2 : B.tw * 0.02, sy = top + B.th * 0.3;
+    const far = B.far || [7, 0], sx = B.boss ? B.sx + (back ? far[0] : 0) : back ? -B.tw * 0.2 : B.tw * 0.02, sy = B.boss ? hipY - B.sh + (back ? far[1] : 0) : top + B.th * 0.3;
     const rc = (A && A.recoil && A.recoil[side]) || 0;
     const id = side === 'rarm' ? u.r : u.l, w = WEAPONS[id] || WEAPONS.none;
     const sw = A && A.swing && A.swing.side === side && MELEE_KIND[id] ? A.swing : null;
+    const gun = !['NONE', 'SHIELD', 'MELEE'].includes(w.type);
     let ex, ey, hx, hy, wa;
     if (sw) {
       ({ ex, ey, hx, hy, wa } = swingIK(B, id, sx, sy, sw.k));
-    } else if (gs === side) {
+    } else if (gs === side || (B.art && gun && !gs)) {
       const aim = aimOf(side);
-      ({ ex, ey, hx, hy } = _ik(sx, sy, sx + 1 + B.fore * 0.8 - rc * 3, sy + B.upper * 0.6 + (1 - aim) * 3, B.upper, B.fore));
+      ({ ex, ey, hx, hy } = _ik(sx, sy, sx + (B.art ? 12 : 1 + B.fore * 0.8) - rc * 3, sy + (B.art ? 17 : B.upper * 0.6) + (1 - aim) * 3, B.upper, B.fore));
       wa = 0.42 * (1 - aim) - rc * (KICK[w.type] || 0);
     } else if (gs) {
-      const G = g[gs], go = GRIP_AT[gs === 'rarm' ? u.r : u.l] || 8, co = Math.cos(G.wa), si = Math.sin(G.wa);
-      ({ ex, ey, hx, hy } = _ik(sx, sy, G.hx + co * go - si * 1.5, G.hy + si * go + co * 1.5, B.upper, B.fore));
+      const G = g[gs], gid = gs === 'rarm' ? u.r : u.l, [go, gy] = B.hold || [GRIP_AT[gid] || (gid === 'viper' ? 13 : 8), 1.5], co = Math.cos(G.wa), si = Math.sin(G.wa);
+      ({ ex, ey, hx, hy } = _ik(sx, sy, G.hx + co * go - si * gy, G.hy + si * go + co * gy, B.upper, B.fore));
       wa = G.wa;
     } else {
       ex = sx + 1 - rc * 2; ey = sy + B.upper;
-      const gun = !['NONE', 'SHIELD', 'MELEE'].includes(w.type);
       const low = gun ? 0.42 * (1 - aimOf(side)) : 0, ext = B.fore - rc * (rc < 0 ? 8 : 3);
       wa = gun ? low - rc * (KICK[w.type] || 0) : IDLE_WA[id] || 0;
       if (low) { hx = ex + Math.cos(low) * ext + Math.sin(low); hy = ey + Math.sin(low) * ext - Math.cos(low); } else { hx = ex + ext; hy = ey - 1; }
     }
-    const m = W_MZ[id] || W_MZ.none, co = Math.cos(wa), si = Math.sin(wa);
+    const gear = B.gear && B.gear[id], m = gear ? gear.mz : (hasArt() && id === 'viper' ? [42.3, -5.8] : W_MZ[id]) || W_MZ.none, wk = gear ? gear.k || 1 : B.wk || 1, co = Math.cos(wa) * wk, si = Math.sin(wa) * wk;
     g[side] = { sx, sy, ex, ey, hx, hy, wa, mx: hx + m[0] * co - m[1] * si, my: hy + m[0] * si + m[1] * co };
   }
   return g;
@@ -75,7 +76,7 @@ function gripSide(u, P) {
   for (const side of ['rarm', 'larm']) {
     const o = side === 'rarm' ? 'larm' : 'rarm', id = side === 'rarm' ? u.r : u.l, oid = side === 'rarm' ? u.l : u.r;
     const w = WEAPONS[id];
-    if (w && TWO_HAND.includes(w.type) && oid === 'none' && P[side] > 0 && P[o] > 0) return side;
+    if (w && (TWO_HAND.includes(w.type) || (id === 'viper' && hasArt())) && oid === 'none' && P[side] > 0 && P[o] > 0) return side;
   }
   return null;
 }
@@ -233,7 +234,7 @@ function _skirt(R) {
 
 // ---------- punggung ----------
 function _back(R) {
-  const B = R.B, tw = B.tw, t = R.g.top, b = R.g.bot, h = b - t, p = _pal(R, 'body', true), u = R.u;
+  const B = R.B, tw = B.tw, t = R.g.top, b = R.g.bot, h = b - t, p = _pal(R, 'body', true);
   switch (B.back) {
     case 'fin':
       MP(R, [-tw * 0.38, t + h * 0.25, -tw * 0.98, t - h * 0.3, -tw * 0.5, t + h * 0.5], p.sec);
@@ -258,6 +259,10 @@ function _back(R) {
       }
       break;
   }
+  _bpack(R);
+}
+function _bpack(R) {
+  const tw = R.B.tw, t = R.g.top, b = R.g.bot, h = b - t, p = _pal(R, 'body', true), u = R.u;
   const bp = BACKPACKS[u.bp] || BACKPACKS.none;
   if (bp.kind === 'booster') {
     for (let i = 0; i < 2; i++) {
@@ -811,7 +816,7 @@ function _swingFX(R) {
   if (!sw || R.away) return;
   const side = sw.side, id = side === 'rarm' ? R.u.r : R.u.l, kind = MELEE_KIND[id];
   if (!kind || R.P[side] <= 0) return;
-  const a = R.g[side], c = R.c, len = MELEE_LEN[id] || 40;
+  const a = R.g[side], c = R.c, gear = R.B.gear && R.B.gear[id], len = gear ? gear.mz[0] * (gear.k || 1) : (MELEE_LEN[id] || 40) * (R.B.wk || 1);
   const col = { blade: '255,150,70', rod: '140,220,255', hammer: '255,236,200', knuckle: '255,220,160', pile: '220,235,255' }[id];
   c.save(); c.globalCompositeOperation = 'lighter';
   if (kind === 'thrust') {
@@ -823,7 +828,7 @@ function _swingFX(R) {
       }
     }
   } else if (sw.k > 0.42 && sw.k < 0.8) {
-    const sx = a.sx, sy = a.sy, k1 = sw.k, k0 = Math.max(0.4, k1 - 0.13), N = 10;
+    const sx = a.sx, sy = a.sy, k1 = sw.k, k0 = Math.max(0.4, k1 - 0.13), N = gear ? 30 : 10; // jejak panjang bos butuh ruas lebih halus
     const out = [], inn = [];
     for (let i = 0; i <= N; i++) {
       const p = swingIK(R.B, id, sx, sy, U.lerp(k0, k1, i / N)), co = Math.cos(p.wa), si = Math.sin(p.wa);
@@ -901,6 +906,7 @@ function drawMech(c, u, x, y, s, face, A = {}) {
   c.lineJoin = 'round'; c.lineCap = 'round';
   c.lineWidth = (S < 1 ? 1.1 : 2) / S;
   c.strokeStyle = R.ink;
+  if (hasArt()) { if (B.boss) { artView(R); drawBossArt(R); } else drawMechArt(R); c.restore(); return; }
   // Aura dan siluet khusus membuat setiap komandan mudah dikenali di peta maupun sinematik.
   if (u.boss && R.P.body > 0) {
     const col = R.C.accent, pulse = 0.75 + 0.15 * Math.sin(R.t * 3);

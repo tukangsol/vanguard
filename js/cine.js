@@ -42,6 +42,7 @@ class Cine {
 
   async play(events, B) {
     const theme = B.mis.theme;
+    if (!duelImage(theme).naturalWidth) await Promise.race([duelImage(theme).done, new Promise((r) => setTimeout(r, 1500))]);
     if (!this.bg || this.bgTheme !== theme) {
       this.bg = makeBackdrop(this.W, this.H, theme, this.dpr);
       this.bgTheme = theme;
@@ -133,7 +134,8 @@ class Cine {
   }
 
   async melee(sa, sd, ev, hits) {
-    const dist = Math.abs(this.baseX(sd) - this.baseX(sa)) - this.scale * 62;
+    const lebar = (s) => (bossBuild(s.u) || { reach: 0 }).reach; // bos bertubuh besar berhenti lebih jauh
+    const dist = Math.max(0, Math.abs(this.baseX(sd) - this.baseX(sa)) - this.scale * (62 + lebar(sa) + lebar(sd)));
     const side = ev.slot, id = side === 'rarm' ? sa.u.r : sa.u.l, kind = MELEE_KIND[id] || 'thrust';
     SFX.play('step');
     await this.tween(260, (t) => { sa.ox = sa.face * dist * t; }, U.easeIn);
@@ -342,21 +344,24 @@ class Cine {
     const c = this.ctx, u = s.u, W = this.W;
     const nar = W < 600, mg = nar ? 8 : 20;
     const pw = nar ? (W - mg * 3) / 2 : Math.min(330, W * 0.36), ph = 126, x = left ? mg : W - mg - pw, y = this.H * 0.075 + 12;
-    const col = u.team === 'P' ? '#5fd4ff' : '#ff5a4d';
-    c.fillStyle = 'rgba(6,10,16,0.84)'; c.fillRect(x, y, pw, ph);
-    c.strokeStyle = U.rgba(col, 0.45); c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, pw - 1, ph - 1);
-    c.fillStyle = col; c.fillRect(left ? x : x + pw - 4, y, 4, ph);
+    const col = u.team === 'P' ? '#2f7df0' : '#d8342b', INK = '#0d1736';
+    // papan nama: pelat biru tua bertepi putih, kepala miring berwarna tim
+    c.fillStyle = 'rgba(13,23,54,0.5)'; c.fillRect(x + 6, y + 6, pw, ph);
+    c.fillStyle = '#14275c'; c.fillRect(x, y, pw, ph);
+    c.fillStyle = col; c.beginPath(); c.moveTo(x, y); c.lineTo(x + pw, y); c.lineTo(x + pw, y + 24); c.lineTo(x, y + 32); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(x, y, pw, ph);
+    c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(x - 2.5, y - 2.5, pw + 5, ph + 5);
     c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-    c.fillStyle = col; c.font = `700 ${nar ? 16 : 19}px ${FONT}`; c.fillText(u.name, x + 14, y + 24, pw - 22);
-    c.fillStyle = '#9fb0bf'; c.font = `500 ${nar ? 11 : 12}px ${FONT}`; c.fillText(nar ? u.pilot.name : `${u.pilot.name}  ·  ${u.frame.name}`, x + 14, y + 42, pw - 22);
+    c.fillStyle = '#fff'; c.font = `700 ${nar ? 16 : 19}px ${FONT}`; c.fillText(u.name, x + 14, y + 22, pw - 22);
+    c.fillStyle = '#c3d2f2'; c.font = `600 ${nar ? 11 : 12}px ${FONT}`; c.fillText(nar ? u.pilot.name : `${u.pilot.name}  ·  ${u.boss ? 'PROTOTIPE' : u.frame.name}`, x + 14, y + 46, pw - 22);
     PARTS.forEach((p, i) => {
-      const by = y + 56 + i * 16, v = s.hpD[p], m = u.max[p], r = U.clamp(v / m, 0, 1);
-      c.fillStyle = '#7f909e'; c.font = `600 10px ${FONT}`; c.fillText(PART_NAME[p], x + 14, by + 8);
+      const by = y + 57 + i * 16, v = s.hpD[p], m = u.max[p], r = U.clamp(v / m, 0, 1);
+      c.fillStyle = '#c3d2f2'; c.font = `600 10px ${FONT}`; c.fillText(PART_NAME[p], x + 14, by + 8);
       const bx = x + (nar ? 56 : 66), bw = pw - (nar ? 100 : 136);
-      c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(bx, by, bw, 8);
+      c.fillStyle = INK; c.fillRect(bx - 1.5, by - 1.5, bw + 3, 11);
       c.fillStyle = hpCol(r); c.fillRect(bx, by, bw * r, 8);
       c.textAlign = 'right';
-      c.fillStyle = s.hp[p] <= 0 ? '#ff5a4d' : '#dce7ef'; c.font = `600 12px Consolas, monospace`;
+      c.fillStyle = s.hp[p] <= 0 ? '#ff8a7d' : '#fff'; c.font = `600 12px Consolas, monospace`;
       c.fillText(s.hp[p] <= 0 ? (nar ? 'X' : 'HANCUR') : Math.round(s.hp[p]) + (nar ? '' : '/' + m), x + pw - 12, by + 9);
       c.textAlign = 'left';
     });
@@ -376,8 +381,8 @@ class Cine {
     for (const s of [this.L, this.R]) {
       if (!s) continue;
       const x = this.baseX(s) + s.ox - s.face * (Math.sin(s.dodge * Math.PI) * 26 + Math.sin(Math.min(1, s.kick) * Math.PI * 0.5) * 9) * k;
-      c.globalAlpha = this.alpha * s.alpha * 0.45;
-      c.fillStyle = '#000'; c.beginPath(); c.ellipse(x, this.feetY + 2, 34 * this.scale, 7 * this.scale, 0, 0, 6.283); c.fill();
+      c.globalAlpha = this.alpha * s.alpha * 0.4;
+      c.fillStyle = '#10183a'; c.beginPath(); c.ellipse(x, this.feetY + 2, 34 * this.scale, 7 * this.scale, 0, 0, 6.283); c.fill();
       c.globalAlpha = this.alpha * s.alpha;
       drawMech(c, s.u, x, this.feetY + s.sink, this.scale, s.face, { t: this.time, parts: s.hp, flash: s.flash, recoil: s.recoil, aim: s.aim, swing: s.swing, bob: Math.sin(this.time * 2 + (s.face > 0 ? 0 : 1.5)) * 1.2 });
     }
@@ -387,28 +392,28 @@ class Cine {
     c.restore();
     c.globalAlpha = this.alpha;
     const lb = H * 0.075;
-    c.fillStyle = '#000'; c.fillRect(0, 0, W, lb); c.fillRect(0, H - lb, W, lb);
-    c.fillStyle = 'rgba(255,180,60,0.6)'; c.fillRect(0, lb, W, 1); c.fillRect(0, H - lb - 1, W, 1);
+    c.fillStyle = '#0d1736'; c.fillRect(0, 0, W, lb); c.fillRect(0, H - lb, W, lb);
+    c.fillStyle = '#fff'; c.fillRect(0, lb, W, 3); c.fillRect(0, H - lb - 3, W, 3);
     this.drawPanel(this.L, true); this.drawPanel(this.R, false);
     for (let i = 0; i < this.banners.length; i++) {
       const b = this.banners[i], a = Math.min(1, b.age / 0.15, b.life / 0.25), y = H * 0.36 + i * 66;
       c.globalAlpha = this.alpha * a;
-      const g = c.createLinearGradient(0, 0, W, 0);
-      g.addColorStop(0, U.rgba(b.col, 0)); g.addColorStop(0.2, U.rgba(b.col, 0.28)); g.addColorStop(0.8, U.rgba(b.col, 0.28)); g.addColorStop(1, U.rgba(b.col, 0));
-      c.fillStyle = g; c.fillRect(0, y - 28, W, 56);
-      c.fillStyle = b.col; c.fillRect(W * 0.15, y - 29, W * 0.7, 2); c.fillRect(W * 0.15, y + 27, W * 0.7, 2);
-      c.font = `700 ${Math.round(34 * Math.max(0.7, Math.min(1.3, W / 1300)))}px ${FONT}`;
-      c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.shadowColor = b.col; c.shadowBlur = 18; c.fillStyle = '#fff';
-      c.fillText(b.text.split('').join(String.fromCharCode(8202)), W / 2 + (1 - Math.min(1, b.age / 0.2)) * 60, y);
-      c.shadowBlur = 0;
+      const sl = Math.round(34 * Math.max(0.7, Math.min(1.3, W / 1300))), dx = (1 - Math.min(1, b.age / 0.2)) * 60;
+      c.save(); c.translate(W / 2 + dx, y); c.font = `800 ${sl}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const hw = c.measureText(b.text).width / 2 + sl * 1.1;
+      c.transform(1, 0, -0.18, 1, 0, 0);
+      c.fillStyle = '#0d1736'; c.fillRect(-hw + 7, -sl * 0.85 + 7, hw * 2, sl * 1.7);
+      c.fillStyle = b.col; c.fillRect(-hw, -sl * 0.85, hw * 2, sl * 1.7);
+      c.strokeStyle = '#fff'; c.lineWidth = 4; c.strokeRect(-hw, -sl * 0.85, hw * 2, sl * 1.7);
+      c.strokeStyle = '#0d1736'; c.lineJoin = 'round'; c.lineWidth = sl * 0.24; c.strokeText(b.text, 0, 1); c.fillStyle = '#fff'; c.fillText(b.text, 0, 1);
+      c.restore();
     }
     c.globalAlpha = this.alpha;
     c.textBaseline = 'middle'; c.font = `600 14px ${FONT}`;
     const nar = W < 600, iy = nar ? H - lb * 0.66 : H - lb / 2;
     if (nar) c.font = `600 13px ${FONT}`;
-    c.fillStyle = '#dce7ef'; c.textAlign = 'left'; c.fillText(this.info, nar ? 12 : 22, iy, W - 24);
-    c.fillStyle = '#6d7d8a'; c.textAlign = nar ? 'left' : 'right'; c.font = `500 ${nar ? 11 : 12}px ${FONT}`;
+    c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(this.info, nar ? 12 : 22, iy, W - 24);
+    c.fillStyle = '#a9bbe6'; c.textAlign = nar ? 'left' : 'right'; c.font = `500 ${nar ? 11 : 12}px ${FONT}`;
     if (nar) c.translate(12 - (W - 22), lb * 0.42);
     c.fillText(TOUCH ? (this.fast ? '▶▶ CEPAT  ·  TAP: LEWATI' : 'TAP: PERCEPAT') : this.fast ? '▶▶ CEPAT  ·  SPASI / ESC: LEWATI' : 'KLIK: PERCEPAT  ·  SPASI / ESC: LEWATI', W - 22, H - lb / 2);
     if (nar) c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
